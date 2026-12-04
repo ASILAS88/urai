@@ -81,6 +81,14 @@ html.menu #app{display:none}
 .card .sw{grid-row:span 5;width:20px;background:var(--c);border:3px solid var(--edge)}
 .card .t{font:11px "Press Start 2P",monospace;line-height:1.5}.card .c{color:var(--gold);font-size:13px}.card .d{color:var(--ink)}.card .g{color:var(--mut);font-size:13px}.card .pk{color:var(--gold);font-size:13px}
 .srow{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+@media (min-width:900px) and (min-aspect-ratio:1/1){
+ #app{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr)}
+ #top{grid-column:1/-1;display:flex;align-items:center;gap:28px}
+ #top .row1{display:contents}#top .date{order:0}#top .fname{order:1}#top .row2{margin-top:0;order:2;flex:none}#top .tb{order:3;margin-left:auto}
+ #mapwrap{grid-column:1;grid-row:2}
+ #panel{grid-column:2;grid-row:2;max-height:none;border-top:0;border-left:4px solid var(--edge);box-shadow:inset 2px 0 0 var(--hi);padding:14px}
+ #panel .b{flex:1 1 calc(50% - 8px)}#panel .b.end{flex-basis:100%;margin-top:4px}
+}
 @media (prefers-reduced-motion:reduce){.b:active{transform:none}}
 </style></head><body>
 <div id="app">
@@ -420,9 +428,9 @@ function recruit(k,u){
   if(st){for(const t of UK)st[t]+=u[t]||0;} else {st=addArmy(f,CENTER[k],u);st.mp=0;}
   return true;
 }
-const TRADE={give:{grain:5,bronze:3,wood:3,horse:3},get:{grain:2,bronze:1,wood:1,horse:1}};
+const TRADE={give:{grain:5,bronze:3,wood:3,horse:3},get:{grain:1,bronze:1,wood:1,horse:1}};
 function trade(f,from,to){
-  const F=S.fac[f]; const give=from==='grain'?5:3, get=to==='grain'?(from==='grain'?0:2):1;
+  const F=S.fac[f]; const give=from==='grain'?5:3, get=1; // зерно за товары: 3 → 1
   if(from===to||F[from]<give)return false; F[from]-=give;F[to]+=get;return true;
 }
 function upkeep(f){let e=0;for(const a of S.armies)if(a.f===f)for(const k of UK)e+=a[k]*UNITS[k].eat;return Math.ceil(e);}
@@ -679,6 +687,7 @@ const IC={
   horse:pix(["....mm..","...nnnm.","..nnnnn.","..nn.nn.",".nnn....","nnn.....","nn......","........"],{n:'#9a6236',m:'#3a2a20'}),
   people:pix(["..hh....","..hh..hh",".cccc.hh",".cccccccc",".cccc.cc.","..cc..cc","..cc..cc","........"],{h:'#e6b48c',c:'#c8c0b0'}),
   flag:pix(["s.......","srrrrr..","srrRrrr.","srrrrrr.","srrrr...","s.......","s.......","s......."],{s:'#d8c8a8',r:'#c84a3a',R:'#f2c86a'}),
+  menu:pix(["........","wwwwwwww","........","wwwwwwww","........","wwwwwwww","........","........"],{w:'#efe6d8'}),
   sword:pix(["......w.",".....w..","....w...","g..w....",".gw.....","..g.....",".g.g....","........"],{w:'#e0e0ea',g:'#b89040'})
 };
 // --- спрайты войск ---
@@ -702,7 +711,7 @@ function stripe(f){if(stripes[f])return stripes[f];const c=document.createElemen
 function resize(){const r=cv.parentElement.getBoundingClientRect();dpr=window.devicePixelRatio||1;
   if(vw&&vh){const wx=(vw/2-cam.x)/cam.s,wy=(vh/2-cam.y)/cam.s;cam.x=r.width/2-wx*cam.s;cam.y=r.height/2-wy*cam.s;}
   vw=r.width;vh=r.height;cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);clampCam();draw();}
-function minScale(){return Math.max(vw/WW,0.25);}
+function minScale(){return Math.max(0.25,Math.min(vw/WW,vh/WH));}
 function clampCam(){cam.s=Math.max(minScale(),Math.min(2.2,cam.s));const mw=WW*cam.s,mh=WH*cam.s;
   cam.x=mw<=vw?(vw-mw)/2:Math.min(0,Math.max(vw-mw,cam.x));cam.y=mh<=vh?(vh-mh)/2:Math.min(60,Math.max(vh-mh-60,cam.y));}
 function centerOn(z){cam.x=vw/2-(zc(z)*ZS+28)*cam.s;cam.y=vh/2-(zr(z)*ZS+28)*cam.s;clampCam();}
@@ -714,10 +723,6 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#26407e';ctx.fillRect(0,0,vw,vh);
   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.s,cam.s);ctx.imageSmoothingEnabled=false;
   if(TERR.complete)ctx.drawImage(TERR,0,0);
-  // Антринский тракт
-  ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.strokeStyle='#5a3a1e';ctx.lineWidth=12;ctx.beginPath();ROAD_PATH.forEach((z,i)=>{const x=zc(z)*ZS+28,y=zr(z)*ZS+28;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
-  ctx.strokeStyle='#c8a46a';ctx.lineWidth=6;ctx.setLineDash([10,6]);ctx.stroke();ctx.setLineDash([]);
   // заливка
   for(let z=0;z<ZCITY.length;z++){const k=ZCITY[z];if(!k)continue;const o=S.cities[k].owner,x=zc(z)*ZS,y=zr(z)*ZS;
     ctx.fillStyle=rgba(FAC[o].color,0.36);ctx.fillRect(x,y,ZS,ZS);
@@ -819,15 +824,15 @@ function render(){topbar();panel();draw();}
 function resLine(F,inc){return RES.map(r=>`<span class="res" title="${RES_NAME[r]}">${IC[r]}<b>${F[r]}</b>${inc?`<i>${inc[r]>=0?'+':''}${r==='grain'?inc[r]-upkeep(S.player):inc[r]}</i>`:''}</span>`).join('');}
 function topbar(){
   const t=monthName(S.turn),F=S.fac[S.player],inc=income(S.player);
-  $('#top').innerHTML=`<div class="row1"><span class="date">${t.y} · месяц ${t.m}</span><span class="fname" style="--c:${FAC[S.player].color}"><i></i>${esc(facName(S.player))}</span><span class="tb"><button class="mini" id="bdip" aria-label="Отношения">${IC.flag}</button><button class="mini" id="bhelp" aria-label="Правила">?</button></span></div>
+  $('#top').innerHTML=`<div class="row1"><span class="date">${t.y} · месяц ${t.m}</span><span class="fname" style="--c:${FAC[S.player].color}"><i></i>${esc(facName(S.player))}</span><span class="tb"><button class="mini" id="bdip" aria-label="Отношения">${IC.flag}</button><button class="mini" id="bhelp" aria-label="Правила">?</button><button class="mini" id="bmenu" aria-label="Меню">${IC.menu}</button></span></div>
   <div class="row2">${resLine(F,inc)}<span class="res">${IC.people}<b>${civilians(S.player)}</b><i>${IC.sword}${soldiers(S.player)}</i></span></div>`;
-  $('#bhelp').onclick=help;$('#bdip').onclick=diplomacy;
+  $('#bhelp').onclick=help;$('#bmenu').onclick=gameMenu;$('#bdip').onclick=diplomacy;
 }
 function unitRow(a){return UK.map(k=>`<span class="u">${pix(SPR[k],{...SPAL,C:FAC[a.f].color},2)}<b>${a[k]}</b><em>${UNITS[k].short}</em></span>`).join('');}
 function panel(){
   const P=$('#panel');
   const end=`<button class="b end" id="bend">Конец хода ▸</button>`;
-  if(S.over){P.innerHTML=`<div class="hint">${esc(S.over.grade||(S.over.win?'Победа':'Поражение'))}. ${esc(S.over.why)}</div><div class="btns"><button class="b" id="bnew">Новая игра</button></div>`;$('#bnew').onclick=toStart;return;}
+  if(S.over){P.innerHTML=`<div class="hint">${esc(S.over.grade||(S.over.win?'Победа':'Поражение'))}. ${esc(S.over.why)}</div><div class="btns"><button class="b" id="bnew">Новая игра</button></div>`;$('#bnew').onclick=restart;return;}
   if(sel){
     const a=sel,here=armiesAt(a.z).filter(b=>b.f===a.f&&b!==a).length,k=CENTER_OF[a.z];
     P.innerHTML=`<div class="head" style="--c:${FAC[a.f].color}">Войско · ${size(a)} <small>ходы ${String(Math.round(a.mp*10)/10).replace('.',',')}/${armyMp(a)} · ${TER_NAME[ZTER[a.z]]}</small></div>
@@ -861,7 +866,7 @@ function diplomacy(){
   const rows=ORDER.filter(f=>f!==me&&S.fac[f].alive).map(f=>{const r=rel(f,me);const al=alliesOf(f).filter(h=>h!==me&&rel(h,me)!=='war');
     let btn='';if(f!=='antrin'){if(r==='peace')btn=`<button class="b red" data-w="${f}">Объявить войну</button>`;else if(r==='ally')btn=`<button class="b red" data-w="${f}">Предать союз</button>`;}
     return `<div class="dip" style="--c:${FAC[f].color}"><i></i><div><b>${esc(facName(f))}</b><small>${f==='antrin'?'ничейный город, враждебен всем':REL_NAME[r]}${btn&&al.length?' · за неё вступится: '+al.map(h=>esc(facName(h))).join(', '):''}</small></div>${btn}</div>`;}).join('');
-  modal(`<h3>Отношения</h3>${rows}<p class="small">Мир и переговоры появятся на следующем этапе.</p><div class="btns"><button class="b ghost" id="mno">Закрыть</button></div>`,m=>{
+  modal(`<h3>Отношения</h3>${rows}<div class="btns"><button class="b ghost" id="mno">Закрыть</button></div>`,m=>{
     m.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>warDialog(b.dataset.w));$('#mno').onclick=closeModal;});
 }
 function relText(o){if(o===S.player)return 'твои земли';const r=rel(o,S.player);return r==='ally'?'союзник':r==='war'?'война':'мир';}
@@ -924,10 +929,10 @@ function splitDialog(a){
 }
 function tradeDialog(){
   let from='grain',to='bronze';
-  const body=()=>{const F=S.fac[S.player];return `<h3>Обмен</h3><p class="small">Обмен невыгоден: 5 зерна → 1 товар, 3 товара → 1 другой, 3 товара → 2 зерна. Купцы берут своё.</p>
+  const body=()=>{const F=S.fac[S.player];return `<h3>Обмен</h3><p class="small">Обмен невыгоден: 5 зерна → 1 товар, 3 товара → 1 другой, 3 товара → 1 зерно. Купцы берут своё.</p>
    <div class="trade"><div>Отдать${RES.map(r=>`<button class="pick ${r===from?'on':''}" data-a="f" data-r="${r}">${IC[r]} ${F[r]}</button>`).join('')}</div>
    <div>Получить${RES.map(r=>`<button class="pick ${r===to?'on':''}" data-a="t" data-r="${r}">${IC[r]}</button>`).join('')}</div></div>
-   <div class="btns"><button class="b" id="mgo" ${from===to?'disabled':''}>Обменять ${from==='grain'?5:3}${IC[from]} → ${to==='grain'?2:1}${IC[to]}</button><button class="b ghost" id="mno">Готово</button></div>`;};
+   <div class="btns"><button class="b" id="mgo" ${from===to?'disabled':''}>Обменять ${from==='grain'?5:3}${IC[from]} → 1${IC[to]}</button><button class="b ghost" id="mno">Готово</button></div>`;};
   const bind=m=>{m.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{if(b.dataset.a==='f')from=b.dataset.r;else to=b.dataset.r;modal(body(),bind);});
     $('#mgo').onclick=()=>{if(!trade(S.player,from,to))toast('Не хватает');save();topbar();if(selCity)panel();modal(body(),bind);};$('#mno').onclick=closeModal;};
   modal(body(),bind);
@@ -960,8 +965,20 @@ function endScreen(){
   <p class="small">Битв выиграно ${st.won}, проиграно ${st.lost}. Врагов пало ${st.killed}, своих — ${st.dead}.</p>
   <p class="small">Как было на самом деле: в 546 году Гертод Бритый разбил Хутона, а в 548 вошёл в столицу и основал династию Кинон. Антрин вернул себе Командорат Эврант, к 550 году он подчинил Ликкейскую Артидонию, а с Пентией продолжилась Урайская война.</p>
   <div class="btns"><button class="b" id="mnew">Новая игра</button><button class="b ghost" id="mno">Посмотреть карту</button></div>`);
-  $('#mnew').onclick=()=>{closeModal();toStart();};$('#mno').onclick=closeModal;
+  $('#mnew').onclick=restart;$('#mno').onclick=closeModal;
 }
+function gameMenu(){
+  modal(`<h3>Меню</h3><div class="btns" style="flex-direction:column">
+   <button class="b" id="mm1">Продолжить</button>
+   ${S.over?'':'<button class="b ghost" id="mm2">Подвести итог</button>'}
+   <button class="b red" id="mm3">Начать заново</button></div>`);
+  $('#mm1').onclick=closeModal;
+  if($('#mm2'))$('#mm2').onclick=()=>{const g=gradeNow(S.player);modal(`<h3>Подвести итог?</h3><p>Партия закончится. Сейчас это: <b>${esc(g.grade)}</b>. ${esc(g.why)}</p><div class="btns"><button class="b red" id="mgo">Закончить</button><button class="b ghost" id="mno">Играть дальше</button></div>`);
+    $('#mgo').onclick=()=>{finishNow();save();render();endScreen();};$('#mno').onclick=closeModal;};
+  $('#mm3').onclick=()=>{modal(`<h3>Начать заново?</h3><p>Текущая партия будет удалена, и ты вернёшься к выбору стороны.</p><div class="btns"><button class="b red" id="mgo">Начать заново</button><button class="b ghost" id="mno">Отмена</button></div>`);
+    $('#mgo').onclick=restart;$('#mno').onclick=closeModal;};
+}
+function restart(){try{localStorage.removeItem(SAVE);}catch(e){}closeModal();sel=null;R=null;selCity=null;info=null;marks=[];toStart();}
 function help(){
   modal(`<h3>Как играть</h3><ul class="ev">
   <li>Один ход — один месяц, в году 12 ходов.</li>
@@ -976,7 +993,6 @@ function help(){
   <li>Войска в одной клетке можно объединить, а войско — разделить.</li>
   <li>Смута — только начало. Кто соберёт Йольт, Монтан и Хонстан, объединит Пентию, и тогда продолжится Урайская война с западом — Эврантом и Ликкеей. Эврант, в свою очередь, может собрать Эврантию: Веонис, Антрин и Бермиды.</li>
   <li>Срока у смуты нет. Полная победа — весь север Артидонии под твоей рукой. В любой момент можно подвести итог кнопкой ниже: победой считается свой край, собранный целиком.</li>
-  <li>Из Хонстана к Антрину ведёт Антринский тракт (коричневая дорога на карте): по нему войско идёт вдвое быстрее, даже по чужой земле.</li>
   <li>Город берут так: войти в его центр и простоять там без защитников 2 месяца, столицу — 3. Потеряв все города, сторона капитулирует.</li>
   <li>Каждый город даёт зерно, бронзу, древесину и лошадей, но в разной мере: пентские Йольт и Монтан — больше древесины для луков, Хонстан и Бермиды — лошадей, Веонис и Антрин — бронзы. Зерна тем больше, чем больше жителей. Обмен есть, но невыгодный.</li>
   <li>Воинов нанимают из жителей: за месяц не больше четверти горожан, и в городе должно остаться хотя бы 25 человек. Жители растут сами, но у каждого города есть предел.</li>
