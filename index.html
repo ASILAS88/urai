@@ -69,7 +69,9 @@ html,body{margin:0;height:100%;background:#1c1612;color:var(--ink);font:15px/1.4
 .trade>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-weight:600}
 .pick{min-height:44px;padding:0 10px;background:var(--wood2);color:var(--ink);border:3px solid var(--edge);font:10px "Press Start 2P",monospace;cursor:pointer}
 .pick.on{border-color:var(--gold)}
-#start{position:fixed;inset:0;z-index:15;overflow:auto;background:linear-gradient(rgba(20,14,10,.78),rgba(20,14,10,.9)),var(--bgimg) center/cover;image-rendering:pixelated;padding:28px 16px calc(28px + env(safe-area-inset-bottom))}
+html.menu,html.menu body{overflow:auto;height:auto;min-height:100%}
+html.menu #app{display:none}
+#start{position:relative;min-height:100vh;min-height:100dvh;background:linear-gradient(rgba(20,14,10,.78),rgba(20,14,10,.9)),var(--bgimg) center/cover;image-rendering:pixelated;padding:28px 16px calc(28px + env(safe-area-inset-bottom))}
 .st-in{max-width:760px;margin:0 auto}
 #start h1{font:clamp(20px,6vw,34px)/1.3 "Press Start 2P",monospace;margin:0 0 8px;color:var(--gold);text-shadow:3px 3px 0 #000}
 .sub{font:10px "Press Start 2P",monospace;color:var(--mut);margin-bottom:14px;line-height:1.7}
@@ -127,20 +129,20 @@ const FAC={
     intro:'Ты командорат ликкейцев в Веонисе, с Ликкейской Артидонией у тебя пока мир. Антрин остался без хозяина — самое время его вернуть, а там посмотрим, кому подчиняться.'},
   antrin:{name:'Антрин',color:'#2f5a2a',city:'antrin',playable:false,passive:true}
 };
-const PERK={gertod:{ar:1.2},huton:{ar:1.2},yunta:{cv:1.2},evrant:{sp:1.15}};
-const PERK_NAME={gertod:'Пентские лучники: лучники сильнее на 20%',huton:'Пентские лучники: лучники сильнее на 20%',yunta:'Хинтская конница: всадники сильнее на 20%',evrant:'Строй командората: копейщики сильнее на 15%'};
+const PERK={gertod:{ar:1.2},huton:{ar:1.2},yunta:{cv:1.3},evrant:{sp:1.15}};
+const PERK_NAME={gertod:'Пентские лучники: лучники сильнее на 20%',huton:'Пентские лучники: лучники сильнее на 20%',yunta:'Хинтская конница: всадники сильнее на 30%',evrant:'Строй командората: копейщики сильнее на 15%'};
 function bonusOf(f){const p=PERK[f]||{};return {sp:p.sp||1,ar:p.ar||1,cv:p.cv||1};}
 const ORDER=['gertod','huton','yunta','lykkea','evrant','antrin'];
 const CITY_DEF={
   yolt:{name:'Йольт',code:'Y',c:10,r:11,civ:120,cap:180,gf:0.11,prod:{bronze:2,wood:4,horse:1},spec:'город пентов, лучные мастера, торговый порт'},
   montan:{name:'Монтан',code:'M',c:13,r:16,civ:100,cap:150,gf:0.14,prod:{bronze:1,wood:3,horse:2},spec:'город пентов, хлебные равнины'},
-  honstan:{name:'Хонстан',code:'H',c:12,r:21,civ:150,cap:220,gf:0.12,prod:{bronze:2,wood:1,horse:3},spec:'столица хинтского клана: табуны и мастерские',capital:true},
+  honstan:{name:'Хонстан',code:'H',c:12,r:21,civ:150,cap:220,gf:0.12,prod:{bronze:2,wood:1,horse:4},spec:'столица хинтского клана: табуны и мастерские',capital:true},
   bermidy:{name:'Бермиды',code:'B',c:5,r:19,civ:110,cap:160,gf:0.13,prod:{bronze:1,wood:2,horse:3},spec:'конные пастбища и леса'},
   veonis:{name:'Веонис',code:'V',c:1,r:25,civ:70,cap:110,gf:0.11,prod:{bronze:1,wood:1,horse:1},spec:'оружейни командората'},
-  antrin:{name:'Антрин',code:'A',c:6,r:26,civ:80,cap:120,gf:0.12,prod:{bronze:2,wood:1,horse:1},spec:'бронзовые копи'}
+  antrin:{name:'Антрин',code:'A',c:6,r:26,civ:80,cap:120,gf:0.12,grainFixed:1,prod:{bronze:1,wood:1,horse:1},spec:'бронзовые копи'}
 };
 const PENT=['yolt','montan','honstan'];
-const LAST_TURN=84;
+const LAST_TURN=Infinity; // срока нет: смута идёт, пока кто-то не возьмёт весь север или игрок не подведёт итог
 const REGION={pent:{name:'Пентия',cities:['yolt','montan','honstan']},evr:{name:'Эврантия',cities:['veonis','antrin','bermidy']}};
 const TITLE={gertod:'Пентия (династия Кинон)',huton:'Пентия (держава Хутона)',yunta:'Пельтия (вторая линия Юнта)',evrant:'Эврантия',lykkea:'Ликкейская Артидония'};
 function facName(f){return (S&&S.fac[f]&&S.fac[f].title)||FAC[f].name;}
@@ -207,7 +209,12 @@ function citiesOf(f){return Object.keys(S.cities).filter(k=>S.cities[k].owner===
 function hostileAt(z,f){return S.armies.filter(a=>a.z===z&&isWar(a.f,f));}
 
 // ---- movement ----
-function stepCost(f,z){
+// Антринский тракт: дорога из Хонстана к Антрину, по ней войско идёт вдвое быстрее и без задержек на чужой земле
+const ROAD_PATH=[[12,21],[11,21],[11,22],[10,22],[10,23],[9,23],[9,24],[8,24],[8,25],[7,25],[7,26],[6,26]].map(([c,r])=>r*NC+c);
+const ROAD=new Set(ROAD_PATH);
+const onRoad=(u,z)=>ROAD.has(u)&&ROAD.has(z)&&Math.abs(ROAD_PATH.indexOf(u)-ROAD_PATH.indexOf(z))===1;
+function stepCost(f,z,u){
+  if(u!==undefined&&onRoad(u,z))return 0.5;
   let c=ZTER[z]==='p'?1:2;
   const o=zOwner(z); if(o&&o!==f&&isWar(o,f)) c+=1;
   return c;
@@ -228,7 +235,7 @@ function reach(a){
       if(peaceF){warNeed.set(n,peaceF.f);continue;}
       if(o&&o!==a.f&&rel(o,a.f)==='peace'){warNeed.set(n,o);continue;}
       if(stop)continue;
-      const nd=d+stepCost(a.f,n);
+      const nd=d+stepCost(a.f,n,u);
       if(nd<=a.mp&&(!dist.has(n)||nd<dist.get(n))){dist.set(n,nd);prev.set(n,u);q.push([nd,n]);}
     }
   }
@@ -401,7 +408,7 @@ function cityFrac(k){
   let n=0,ok=0;for(let z=0;z<ZCITY.length;z++)if(ZCITY[z]===k&&passable(z)){n++;if(!S.occ[z])ok++;}
   return n?ok/n:1;
 }
-function recruitRate(k){const c=S.cities[k];return c.owner==='yunta'?0.15:0.25;}
+function recruitRate(k){const c=S.cities[k];return 0.25;}
 function recruitCap(k){const c=S.cities[k];return Math.max(0,Math.min(Math.floor(c.civ*recruitRate(k))-c.recruited,c.civ-25));}
 function canAfford(f,u){const F=S.fac[f];const need={grain:0,bronze:0,wood:0,horse:0};for(const k of UK)for(const r in UNITS[k].cost)need[r]+=UNITS[k].cost[r]*(u[k]||0);for(const r in need)if(F[r]<need[r])return false;return need;}
 function recruit(k,u){
@@ -420,7 +427,7 @@ function trade(f,from,to){
 }
 function upkeep(f){let e=0;for(const a of S.armies)if(a.f===f)for(const k of UK)e+=a[k]*UNITS[k].eat;return Math.ceil(e);}
 function cityIncome(k){
-  const fr=cityFrac(k),c=S.cities[k],d=CITY_DEF[k],o={grain:Math.round(c.civ*d.gf*fr)};
+  const fr=cityFrac(k),c=S.cities[k],d=CITY_DEF[k],o={grain:Math.round((d.grainFixed!==undefined?d.grainFixed:c.civ*d.gf)*fr)};
   for(const r in d.prod)o[r]=Math.round(d.prod[r]*fr);return o;
 }
 function income(f){
@@ -483,6 +490,18 @@ function capture(k,f){
     S.log.push({type:'capitulate',f:old,by:f,n});
   }
 }
+function gradeNow(p){
+  const own=k=>S.cities[k].owner===p;
+  if(!S.fac[p].alive)return {win:false,grade:'Поражение',why:'Твои города пали, войско сложило оружие.'};
+  if(Object.keys(S.cities).every(own))return {win:true,grade:'Полная победа',why:'Весь север Артидонии под твоей рукой: и Пентия, и земли Эвранта. Урайская война окончена.'};
+  const home=p==='evrant'?'evr':'pent',away=home==='pent'?'evr':'pent';
+  const H=REGION[home].cities.filter(own).length,A=REGION[away].cities.filter(own).length;
+  if(H===3&&A>0)return {win:true,grade:'Победа',why:`${REGION[home].name} едина, и в Урайской войне ты взял ещё городов: ${A}.`};
+  if(H===3)return {win:true,grade:'Победа',why:`${REGION[home].name} едина под твоей рукой.`};
+  if(H+A>0)return {win:false,grade:'Ничья',why:`${REGION[home].name} так и не стала твоей целиком. У тебя городов: ${H+A}.`};
+  return {win:false,grade:'Поражение',why:'Городов у тебя не осталось.'};
+}
+function finishNow(){S.over=gradeNow(S.player);S.over.manual=true;return S.over;}
 function checkEnd(){
   const p=S.player;
   if(!S.fac[p].alive){S.over={win:false,grade:'Поражение',why:'Твои города пали, войско сложило оружие.'};return;}
@@ -506,7 +525,7 @@ function distField(target,f){
   const D=new Array(NC*NR).fill(1e9);D[target]=0;const q=[target];
   while(q.length){q.sort((a,b)=>D[a]-D[b]);const u=q.shift();
     for(const n of nbrs(u)){if(!passable(n))continue;const o=zOwner(n);if(o&&o!==f&&rel(o,f)==='peace'&&n!==target)continue;
-      const nd=D[u]+(ZTER[n]==='p'?1:2);if(nd<D[n]){D[n]=nd;q.push(n);}}}
+      const nd=D[u]+(onRoad(u,n)?0.5:(ZTER[n]==='p'?1:2));if(nd<D[n]){D[n]=nd;q.push(n);}}}
   return distCache[key]=D;
 }
 function powerOf(u){const B=u.f?bonusOf(u.f):{sp:1,ar:1,cv:1};return (u.sp||0)*3.5*B.sp+(u.ar||0)*2.2*B.ar+(u.cv||0)*4*B.cv;}
@@ -584,7 +603,15 @@ function aiTurn(f){
     for(const k of myCities){const z=CENTER[k];const thr=threatNear(z,f,4);if(!thr)continue;
       const garr=S.armies.filter(b=>b.f===f&&b.z===z).reduce((s,b)=>s+powerOf(b),0);
       if(garr<thr*0.8){const d=distField(z,f)[a.z];if(d<=7&&(!defend||d<defend.d))defend={z,d};}}
-    if(a.z===CENTER[myCities[0]]&&S.armies.filter(b=>b.f===f&&b.z===a.z).length===1&&threatNear(a.z,f,5)>powerOf(a)*0.5){continue;}
+    // гарнизон: войско в своём городе при угрозе рядом оставляет защиту
+    if(CENTER_OF[a.z]&&zOwner(a.z)===f&&!S.armies.some(b=>b!==a&&b.f===f&&b.z===a.z)){
+      const thr=threatNear(a.z,f,4);
+      if(thr>0){
+        if(powerOf(a)<=thr*0.8)continue;
+        const keep={sp:Math.ceil(a.sp*0.4),ar:Math.ceil(a.ar*0.4),cv:a.sp+a.ar<6?Math.ceil(a.cv*0.4):0};
+        if(tot(keep)>=4&&tot(keep)<size(a)){const g=split(a,keep);if(g)g.mp=0;}
+      }
+    }
     let target=defend?defend.z:null;
     if(!target){
       const T=aiTargets(f).map(t=>{const z=CENTER[t.k];const D=distField(z,f);const near=threatNear(z,f,0)+powerOf(defenders(z,f).D);
@@ -687,6 +714,10 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#26407e';ctx.fillRect(0,0,vw,vh);
   ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.s,cam.s);ctx.imageSmoothingEnabled=false;
   if(TERR.complete)ctx.drawImage(TERR,0,0);
+  // Антринский тракт
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle='#5a3a1e';ctx.lineWidth=12;ctx.beginPath();ROAD_PATH.forEach((z,i)=>{const x=zc(z)*ZS+28,y=zr(z)*ZS+28;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+  ctx.strokeStyle='#c8a46a';ctx.lineWidth=6;ctx.setLineDash([10,6]);ctx.stroke();ctx.setLineDash([]);
   // заливка
   for(let z=0;z<ZCITY.length;z++){const k=ZCITY[z];if(!k)continue;const o=S.cities[k].owner,x=zc(z)*ZS,y=zr(z)*ZS;
     ctx.fillStyle=rgba(FAC[o].color,0.36);ctx.fillRect(x,y,ZS,ZS);
@@ -799,7 +830,7 @@ function panel(){
   if(S.over){P.innerHTML=`<div class="hint">${esc(S.over.grade||(S.over.win?'Победа':'Поражение'))}. ${esc(S.over.why)}</div><div class="btns"><button class="b" id="bnew">Новая игра</button></div>`;$('#bnew').onclick=toStart;return;}
   if(sel){
     const a=sel,here=armiesAt(a.z).filter(b=>b.f===a.f&&b!==a).length,k=CENTER_OF[a.z];
-    P.innerHTML=`<div class="head" style="--c:${FAC[a.f].color}">Войско · ${size(a)} <small>ходы ${a.mp}/${armyMp(a)} · ${TER_NAME[ZTER[a.z]]}</small></div>
+    P.innerHTML=`<div class="head" style="--c:${FAC[a.f].color}">Войско · ${size(a)} <small>ходы ${String(Math.round(a.mp*10)/10).replace('.',',')}/${armyMp(a)} · ${TER_NAME[ZTER[a.z]]}</small></div>
     <div class="units">${unitRow(a)}</div>
     <div class="btns">${here?'<button class="b" id="bmerge">Объединить</button>':''}<button class="b" id="bsplit">Разделить</button>${k&&S.cities[k].owner===S.player?'<button class="b" id="bcity">Город</button>':''}<button class="b ghost" id="bdesel">Снять</button><button class="b ghost" id="bnext">Следующее</button>${end}</div>
     <div class="hint small">${a.mp>0?'Нажми на подсвеченную клетку, чтобы идти. Красная — бой.':'Это войско в этом месяце уже походило.'}</div>`;
@@ -944,13 +975,16 @@ function help(){
   <li>Союзное войско, стоящее рядом с целью, ударит вместе с тобой. Союзы не вечны: союзник может предать, а Эврант — выйти из-под руки Ликкеи.</li>
   <li>Войска в одной клетке можно объединить, а войско — разделить.</li>
   <li>Смута — только начало. Кто соберёт Йольт, Монтан и Хонстан, объединит Пентию, и тогда продолжится Урайская война с западом — Эврантом и Ликкеей. Эврант, в свою очередь, может собрать Эврантию: Веонис, Антрин и Бермиды.</li>
-  <li>Полная победа — весь север Артидонии под твоей рукой. Когда смута уляжется, победой считается свой край, собранный целиком.</li>
+  <li>Срока у смуты нет. Полная победа — весь север Артидонии под твоей рукой. В любой момент можно подвести итог кнопкой ниже: победой считается свой край, собранный целиком.</li>
+  <li>Из Хонстана к Антрину ведёт Антринский тракт (коричневая дорога на карте): по нему войско идёт вдвое быстрее, даже по чужой земле.</li>
   <li>Город берут так: войти в его центр и простоять там без защитников 2 месяца, столицу — 3. Потеряв все города, сторона капитулирует.</li>
   <li>Каждый город даёт зерно, бронзу, древесину и лошадей, но в разной мере: пентские Йольт и Монтан — больше древесины для луков, Хонстан и Бермиды — лошадей, Веонис и Антрин — бронзы. Зерна тем больше, чем больше жителей. Обмен есть, но невыгодный.</li>
   <li>Воинов нанимают из жителей: за месяц не больше четверти горожан, и в городе должно остаться хотя бы 25 человек. Жители растут сами, но у каждого города есть предел.</li>
   <li>Каждый воин съедает зерно, всадник — больше. Без зерна войска разбегаются.</li>
   <li>Разбитое войско теряет около половины людей, обычно трёх поражений хватает, чтобы оно перестало существовать. Совсем мелкие остатки разбегаются по домам.</li></ul>
-  <div class="btns"><button class="b" id="mok">Понятно</button></div>`);$('#mok').onclick=closeModal;
+  <div class="btns"><button class="b" id="mok">Понятно</button>${S&&!S.over?'<button class="b ghost" id="mfin">Подвести итог</button>':''}</div>`);$('#mok').onclick=closeModal;
+  const fb=$('#mfin');if(fb)fb.onclick=()=>{const g=gradeNow(S.player);modal(`<h3>Подвести итог?</h3><p>Партия закончится. Сейчас это: <b>${esc(g.grade)}</b>. ${esc(g.why)}</p><div class="btns"><button class="b red" id="mgo">Закончить</button><button class="b ghost" id="mno">Играть дальше</button></div>`);
+    $('#mgo').onclick=()=>{finishNow();save();render();endScreen();};$('#mno').onclick=closeModal;};
 }
 let toastT=0;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2200);}
 
@@ -958,13 +992,14 @@ let toastT=0;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=fals
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(S));}catch(e){}}
 function load(){try{const s=localStorage.getItem(SAVE);return s?JSON.parse(s):null;}catch(e){return null;}}
 function toStart(){
+  document.documentElement.classList.add('menu');window.scrollTo(0,0);
   const sv=load();const st=$('#start');st.hidden=false;
   st.querySelector('.cards').innerHTML=ORDER.filter(f=>FAC[f].playable).map(f=>{const k=FAC[f].city,d=CITY_DEF[k];
     return `<button class="card" data-f="${f}" style="--c:${FAC[f].color}"><span class="sw"></span><span class="t">${esc(FAC[f].name)}</span><span class="c">${esc(d.name)}${d.capital?' · столица':''}</span><span class="d">${esc(FAC[f].intro)}</span><span class="g">Цель: ${esc(FAC[f].goal)}</span>${PERK_NAME[f]?`<span class="pk">${esc(PERK_NAME[f])}</span>`:''}</button>`;}).join('');
   st.querySelectorAll('.card').forEach(b=>b.onclick=()=>startGame(b.dataset.f));
-  const c=$('#bcont');c.hidden=!(sv&&!sv.over);c.onclick=()=>{S=sv;st.hidden=true;begin();};
+  const c=$('#bcont');c.hidden=!(sv&&!sv.over);c.onclick=()=>{S=sv;st.hidden=true;document.documentElement.classList.remove('menu');begin();};
 }
-function startGame(f){newGame(f);save();$('#start').hidden=true;begin();
+function startGame(f){newGame(f);save();$('#start').hidden=true;document.documentElement.classList.remove('menu');begin();
   modal(`<h3 style="--c:${FAC[f].color}">${esc(FAC[f].name)}</h3><p>${esc(FAC[f].intro)}</p><p><b>Цель.</b> ${esc(FAC[f].goal)}</p>${PERK_NAME[f]?`<p><b>Сила.</b> ${esc(PERK_NAME[f])}</p>`:''}<div class="btns"><button class="b" id="mok">В бой</button><button class="b ghost" id="mh">Правила</button></div>`);
   $('#mok').onclick=closeModal;$('#mh').onclick=help;}
 function begin(){sel=null;R=null;selCity=null;info=null;render();resize();const cs=citiesOf(S.player);centerOn(cs.length?CENTER[cs[0]]:CENTER.honstan);draw();}
